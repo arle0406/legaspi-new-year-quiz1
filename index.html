@@ -18,13 +18,36 @@
   button{width:100%;padding:16px;margin:8px 0;border:0;border-radius:14px;background:#85CED1;color:#06202b;font-size:19px;font-weight:800;cursor:pointer}
   button.gold{background:#FFD700}
   button.option{background:#fff;text-align:left}
-  button:disabled{opacity:.45}
+  button.option.correct{background:#2ecc71;color:#fff}
+  button.option.wrong{background:#e74c3c;color:#fff}
+  button:disabled{opacity:.85}
   label{font-size:18px}
   .host{border-color:#FFD700}
   .player{display:flex;justify-content:space-between;background:rgba(255,255,255,.1);padding:12px 15px;border-radius:12px;margin:8px 0;font-size:19px}
   .player:first-child{border:2px solid #FFD700}
   #status{color:#FFD700;font-weight:700;font-size:19px;min-height:26px}
   #question{font-size:25px;line-height:1.35}
+  #timerWrap{background:rgba(255,255,255,.18);border-radius:99px;height:16px;overflow:hidden;margin:10px 0}
+  #timerBar{background:#FFD700;height:100%;width:100%}
+  #timerText{font-size:22px;font-weight:900;color:#FFD700}
+  #feedback{font-size:21px;font-weight:800;min-height:28px}
+
+  /* Compact in-game layout */
+  body.playing{padding:10px 14px}
+  body.playing .sparkles{display:none}
+  body.playing .year{display:inline;font-size:20px;letter-spacing:1px}
+  body.playing h1{display:inline;font-size:19px;margin-left:6px}
+  body.playing h1 br{display:none}
+  body.playing #status{font-size:16px;min-height:20px;margin:6px 0}
+  body.playing .card{padding:14px;margin:10px 0;border-radius:16px}
+  body.playing #hostCard{padding:8px 12px}
+  body.playing #hostCard h2,body.playing #hostCard label,body.playing #mode{display:none}
+  body.playing #hostCard button{width:auto;padding:9px 14px;font-size:15px;margin:3px}
+  body.playing #question{font-size:23px;margin:10px 0}
+  body.playing button.option{padding:14px;margin:6px 0}
+  body.playing #leaderboardCard{padding:10px 14px}
+  body.playing #leaderboardCard h2{font-size:18px;margin:4px 0}
+  body.playing .player{padding:7px 11px;font-size:16px;margin:5px 0}
 </style>
 </head>
 <body>
@@ -49,17 +72,19 @@
       <option value="main">Main Questions</option>
     </select>
     <button class="gold" onclick="startQuiz()">▶ Start Quiz</button>
-    <button onclick="nextQuestion()">Next Question ➜</button>
-    <button onclick="resetQuiz()">Reset Scores / Back to Waiting</button>
+    <button onclick="resetQuiz()">Reset / Back to Waiting</button>
   </div>
 
   <div class="card" id="quizCard" style="display:none">
-    <h3 id="qNumber"></h3>
+    <h3 id="qNumber" style="margin:4px 0"></h3>
+    <div id="timerText">15</div>
+    <div id="timerWrap"><div id="timerBar"></div></div>
     <p id="question"></p>
     <div id="answers"></div>
+    <p id="feedback"></p>
   </div>
 
-  <div class="card">
+  <div class="card" id="leaderboardCard">
     <h2>🏆 Leaderboard</h2>
     <div id="leaderboard">No players yet</div>
   </div>
@@ -77,6 +102,7 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const stateRef = db.collection("quizState").doc("current");
+const QUESTION_SECONDS = 15;
 
 const trialQuestions = [
   {text:"What year are we welcoming?", options:["2025","2026","2027","2028"], answer:"2027"},
@@ -95,16 +121,16 @@ const mainQuestions = [
 let myId = localStorage.getItem("playerId") || "";
 let myName = localStorage.getItem("playerName") || "";
 let amHost = localStorage.getItem("isHost") === "yes";
-let state = {mode:"trial", status:"waiting", current:0};
+let state = {mode:"trial", status:"waiting", runId:0};
 let players = [];
+let renderedKey = "";
+let questionShownAt = 0;
+let timerInterval = null;
+let answering = false;
 
-function getQuestions(){
-  if(state.mode === "trial"){
-    return trialQuestions;
-  } else {
-    return mainQuestions;
-  }
-}
+function getQuestions(){ return state.mode === "trial" ? trialQuestions : mainQuestions; }
+function me(){ return players.find(p => p.id === myId); }
+function esc(s){ const d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
 
 async function join(){
   const name = document.getElementById("name").value.trim();
@@ -115,123 +141,23 @@ async function join(){
   localStorage.setItem("playerId", myId);
   localStorage.setItem("playerName", myName);
   localStorage.setItem("isHost", amHost ? "yes" : "no");
-  await db.collection("players").doc(myId).set({name:myName, score:0, answeredKey:""});
+  await db.collection("players").doc(myId).set({name:myName, score:0, current:0});
   const doc = await stateRef.get();
   if(!doc.exists){ await stateRef.set(state); }
   render();
 }
 
-async function resetScores(){
+async function resetPlayers(){
   const snap = await db.collection("players").get();
   const batch = db.batch();
-  snap.forEach(d => batch.update(d.ref, {score:0, answeredKey:""}));
+  snap.forEach(d => batch.update(d.ref, {score:0, current:0}));
   await batch.commit();
 }
 
 async function changeMode(){
-  const mode = document.getElementById("mode").value;
-  await resetScores();
-  await stateRef.set({mode:mode, status:"waiting", current:0});
+  await resetPlayers();
+  await stateRef.set({mode:document.getElementById("mode").value, status:"waiting", runId:Date.now()});
 }
 
 async function startQuiz(){
-  await resetScores();
-  await stateRef.set({mode:document.getElementById("mode").value, status:"playing", current:0});
-}
-
-async function nextQuestion(){
-  const questions = getQuestions();
-  if(state.current + 1 >= questions.length){
-    await stateRef.update({status:"finished"});
-  } else {
-    await stateRef.update({current:state.current + 1});
-  }
-}
-
-async function resetQuiz(){
-  await resetScores();
-  await stateRef.set({mode:state.mode, status:"waiting", current:0});
-}
-
-async function submitAnswer(value){
-  const key = state.mode + "-" + state.current;
-  const ref = db.collection("players").doc(myId);
-  const doc = await ref.get();
-  if(!doc.exists || doc.data().answeredKey === key) return;
-  const q = getQuestions()[state.current];
-  const correct = String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
-  await ref.update({
-    answeredKey:key,
-    score: firebase.firestore.FieldValue.increment(correct ? 100 : 0)
-  });
-  alert(correct ? "✅ Correct! +100" : "❌ Not quite");
-  render();
-}
-
-function render(){
-  document.getElementById("joinCard").style.display = myId ? "none" : "block";
-  document.getElementById("hostCard").style.display = (myId && amHost) ? "block" : "none";
-  document.getElementById("mode").value = state.mode;
-  document.getElementById("mode").disabled = state.status === "playing";
-
-  const status = document.getElementById("status");
-  const quizCard = document.getElementById("quizCard");
-  const questions = getQuestions();
-
-  if(!myId){
-    status.textContent = "Enter your name to join";
-    quizCard.style.display = "none";
-  } else if(state.status === "waiting"){
-    status.textContent = "Welcome " + myName + "! Waiting for host to start the " + state.mode + " quiz...";
-    quizCard.style.display = "none";
-  } else if(state.status === "finished"){
-    status.textContent = "🎉 Quiz finished! Check the leaderboard";
-    quizCard.style.display = "none";
-  } else {
-    status.textContent = (state.mode === "trial" ? "Trial" : "Main") + " Quiz";
-    quizCard.style.display = "block";
-    const q = questions[state.current];
-    const me = players.find(p => p.id === myId);
-    const key = state.mode + "-" + state.current;
-    document.getElementById("qNumber").textContent = "Question " + (state.current+1) + " of " + questions.length;
-    document.getElementById("question").textContent = q.text;
-    const box = document.getElementById("answers");
-    box.innerHTML = "";
-    if(me && me.answeredKey === key){
-      box.innerHTML = "<p>Answer submitted. Waiting for host...</p>";
-    } else if(q.options){
-      q.options.forEach(opt => {
-        const b = document.createElement("button");
-        b.className = "option";
-        b.textContent = opt;
-        b.onclick = () => submitAnswer(opt);
-        box.appendChild(b);
-      });
-    } else {
-      box.innerHTML = '<input id="typed" placeholder="Type your answer here">';
-      const b = document.createElement("button");
-      b.className = "gold";
-      b.textContent = "Submit Answer";
-      b.onclick = () => submitAnswer(document.getElementById("typed").value);
-      box.appendChild(b);
-    }
-  }
-
-  const sorted = [...players].sort((a,b) => b.score - a.score);
-  document.getElementById("leaderboard").innerHTML = sorted.length
-    ? sorted.map((p,i) => `<div class="player"><span>${i+1}. ${p.name}</span><strong>${p.score}</strong></div>`).join("")
-    : "No players yet";
-}
-
-stateRef.onSnapshot(doc => {
-  if(doc.exists) state = doc.data();
-  render();
-});
-
-db.collection("players").onSnapshot(snap => {
-  players = snap.docs.map(d => ({id:d.id, ...d.data()}));
-  render();
-});
-</script>
-</body>
-</html>
+  await resetPlayers
