@@ -160,4 +160,151 @@ async function changeMode(){
 }
 
 async function startQuiz(){
-  await resetPlayers
+  await resetPlayers();
+  renderedKey = "";
+  await stateRef.set({mode:document.getElementById("mode").value, status:"playing", runId:Date.now()});
+}
+
+async function resetQuiz(){
+  await resetPlayers();
+  renderedKey = "";
+  await stateRef.set({mode:state.mode, status:"waiting", runId:Date.now()});
+}
+
+function stopTimer(){ if(timerInterval) clearInterval(timerInterval); timerInterval = null; }
+
+function startTimer(){
+  stopTimer();
+  questionShownAt = Date.now();
+  const bar = document.getElementById("timerBar");
+  const text = document.getElementById("timerText");
+  timerInterval = setInterval(() => {
+    const left = Math.max(0, QUESTION_SECONDS - (Date.now() - questionShownAt) / 1000);
+    bar.style.width = (left / QUESTION_SECONDS * 100) + "%";
+    bar.style.background = left <= 5 ? "#e74c3c" : "#FFD700";
+    text.textContent = Math.ceil(left);
+    if(left <= 0){ stopTimer(); submitAnswer(null); }
+  }, 100);
+}
+
+async function submitAnswer(value, btn){
+  if(answering) return;
+  answering = true;
+  stopTimer();
+  const player = me();
+  const q = getQuestions()[player.current];
+  const correct = value !== null &&
+    String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
+  const secondsLeft = Math.max(0, QUESTION_SECONDS - (Date.now() - questionShownAt) / 1000);
+  const points = correct ? Math.round(500 + 500 * secondsLeft / QUESTION_SECONDS) : 0;
+
+  document.querySelectorAll("#answers button, #answers input").forEach(el => el.disabled = true);
+  document.querySelectorAll("#answers button.option").forEach(b => {
+    if(b.textContent === q.answer) b.classList.add("correct");
+  });
+  if(btn && !correct) btn.classList.add("wrong");
+  document.getElementById("feedback").textContent =
+    value === null ? "⏰ Time up! Answer: " + q.answer :
+    correct ? "✅ Correct! +" + points : "❌ Answer: " + q.answer;
+
+  setTimeout(async () => {
+    await db.collection("players").doc(myId).update({
+      current: player.current + 1,
+      score: firebase.firestore.FieldValue.increment(points)
+    });
+    answering = false;
+    renderedKey = "";
+    render();
+  }, 900);
+}
+
+function renderQuestion(){
+  const player = me();
+  const questions = getQuestions();
+  const key = state.runId + "-" + state.mode + "-" + (player ? player.current : -1);
+  if(key === renderedKey) return;
+  renderedKey = key;
+  document.getElementById("feedback").textContent = "";
+
+  if(!player || player.current >= questions.length){
+    stopTimer();
+    document.getElementById("qNumber").textContent = "🏁 Finished!";
+    document.getElementById("timerText").textContent = "";
+    document.getElementById("timerBar").style.width = "0%";
+    document.getElementById("question").textContent = "Well done " + myName + "! Watch the leaderboard.";
+    document.getElementById("answers").innerHTML = "";
+    return;
+  }
+
+  const q = questions[player.current];
+  document.getElementById("qNumber").textContent =
+    "Question " + (player.current + 1) + " of " + questions.length;
+  document.getElementById("question").textContent = q.text;
+  const box = document.getElementById("answers");
+  box.innerHTML = "";
+
+  if(q.options){
+    q.options.forEach(opt => {
+      const b = document.createElement("button");
+      b.className = "option";
+      b.textContent = opt;
+      b.onclick = () => submitAnswer(opt, b);
+      box.appendChild(b);
+    });
+  } else {
+    box.innerHTML = '<input id="typed" placeholder="Type your answer here" autocomplete="off">';
+    const b = document.createElement("button");
+    b.className = "gold";
+    b.textContent = "Submit Answer";
+    b.onclick = () => submitAnswer(document.getElementById("typed").value);
+    box.appendChild(b);
+    document.getElementById("typed").addEventListener("keydown", e => {
+      if(e.key === "Enter") b.click();
+    });
+  }
+  startTimer();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function render(){
+  const playing = state.status === "playing" && !!myId;
+  document.body.classList.toggle("playing", playing);
+  document.getElementById("joinCard").style.display = myId ? "none" : "block";
+  document.getElementById("hostCard").style.display = (myId && amHost) ? "block" : "none";
+  document.getElementById("mode").value = state.mode;
+
+  const status = document.getElementById("status");
+  const quizCard = document.getElementById("quizCard");
+
+  if(!myId){
+    status.textContent = "Enter your name to join";
+    quizCard.style.display = "none";
+  } else if(state.status === "waiting"){
+    stopTimer(); renderedKey = "";
+    status.textContent = "Welcome " + myName + "! Waiting for host to start the " + state.mode + " quiz...";
+    quizCard.style.display = "none";
+  } else {
+    status.textContent = (state.mode === "trial" ? "Trial" : "Main") + " Quiz • Race!";
+    quizCard.style.display = "block";
+    renderQuestion();
+  }
+
+  const total = getQuestions().length;
+  const sorted = [...players].sort((a,b) => b.score - a.score);
+  document.getElementById("leaderboard").innerHTML = sorted.length
+    ? sorted.map((p,i) => {
+        const progress = state.status === "playing"
+          ? (p.current >= total ? " 🏁" : " • Q" + (p.current + 1)) : "";
+        return `<div class="player"><span>${i+1}. ${esc(p.name)}${progress}</span><strong>${p.score}</strong></div>`;
+      }).join("")
+    : "No players yet";
+}
+
+stateRef.onSnapshot(doc => { if(doc.exists) state = doc.data(); render(); });
+db.collection("players").onSnapshot(snap => {
+  players = snap.docs.map(d => ({id:d.id, ...d.data()}));
+  render();
+});
+</script>
+</body>
+</html>
