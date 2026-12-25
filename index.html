@@ -1,1 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legaspi Family 2027 New Year Quiz</title>
+<style>
+body{font-family:Arial,sans-serif;background:#111827;color:#fff;margin:0;padding:20px}
+.card{max-width:640px;margin:auto;background:#1f2937;padding:24px;border-radius:16px}
+button{display:block;width:100%;padding:14px;margin:10px 0;border:0;border-radius:10px;font-size:17px;cursor:pointer}
+.option{background:#374151;color:#fff;text-align:left}
+.primary{background:#f59e0b;color:#111;font-weight:bold}
+input{width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:0;font-size:17px;margin:10px 0}
+li{margin:8px 0;font-size:17px}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>🎉 Legaspi Family 2027 New Year Quiz</h1>
+<div id="app"></div>
+</div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCnecmFkefx-vouOhV6OJcRqn2fUidoKUE",
+  authDomain: "legaspi-family-2027-ny-quiz.firebaseapp.com",
+  projectId: "legaspi-family-2027-ny-quiz",
+  storageBucket: "legaspi-family-2027-ny-quiz.firebasestorage.app",
+  messagingSenderId: "3534250813",
+  appId: "1:3534250813:web:f745f391bdf952a08e9b54"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+const questions = [
+  {
+    text: "How many characters in the Legaspi name?",
+    options: ["5", "6", "7", "8"],
+    answer: "7"
+  },
+  {
+    text: "Re-arrange the following letters to its correct word: NITSUGA",
+    type: "text",
+    answer: "AGUSTIN"
+  }
+];
+
+let name = "";
+let current = 0;
+let score = 0;
+const app = document.getElementById("app");
+
+function startScreen() {
+  app.innerHTML = `
+    <p>Enter your name to start:</p>
+    <input id="name" placeholder="Your name">
+    <button class="primary" onclick="startQuiz()">Start Quiz</button>
+    <h2>🏆 Leaderboard</h2>
+    <ol id="board"><li>Loading...</li></ol>
+  `;
+  loadBoard();
+}
+
+function startQuiz() {
+  name = document.getElementById("name").value.trim();
+  if (!name) { alert("Please enter your name"); return; }
+  current = 0;
+  score = 0;
+  showQuestion();
+}
+
+function showQuestion() {
+  if (current >= questions.length) { finish(); return; }
+  const q = questions[current];
+  let html = `<p>Question ${current + 1} of ${questions.length}</p><h2>${q.text}</h2>`;
+  if (q.type === "text") {
+    html += `<input id="answer" placeholder="Type your answer">
+             <button class="primary" onclick="submitText()">Submit Answer</button>`;
+  } else {
+    q.options.forEach(option => {
+      html += `<button class="option" onclick="submitOption('${option}')">${option}</button>`;
+    });
+  }
+  app.innerHTML = html;
+}
+
+function submitOption(option) {
+  if (option === questions[current].answer) score++;
+  current++;
+  showQuestion();
+}
+
+function submitText() {
+  const value = document.getElementById("answer").value.trim().toUpperCase();
+  if (value === questions[current].answer) score++;
+  current++;
+  showQuestion();
+}
+
+async function finish() {
+  app.innerHTML = `<h2>Well done, ${name}!</h2>
+    <p>You scored ${score} out of ${questions.length}</p>
+    <p id="status">Saving your score...</p>`;
+  try {
+    await db.collection("submissions").add({
+      name: name,
+      score: score,
+      total: questions.length,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    document.getElementById("status").textContent = "Score saved.";
+  } catch (e) {
+    document.getElementById("status").textContent = "Could not save score: " + e.message;
+  }
+  app.innerHTML += `<button class="primary" onclick="startScreen()">Back to Leaderboard</button>`;
+}
+
+async function loadBoard() {
+  const board = document.getElementById("board");
+  try {
+    const snap = await db.collection("submissions").orderBy("score", "desc").limit(20).get();
+    if (snap.empty) { board.innerHTML = "<li>No scores yet. Be the first.</li>"; return; }
+    board.innerHTML = "";
+    snap.forEach(doc => {
+      const d = doc.data();
+      const li = document.createElement("li");
+      li.textContent = `${d.name}: ${d.score}/${d.total}`;
+      board.appendChild(li);
+    });
+  } catch (e) {
+    board.innerHTML = "<li>Could not load leaderboard.</li>";
+  }
+}
+
+startScreen();
+</script>
+</body>
+</html>
