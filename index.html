@@ -56,7 +56,7 @@
   <div class="year">2027</div>
   <h1>Legaspi Family<br>New Year Quiz</h1>
   <p id="status">Loading...</p>
-
+  <button id="changeBtn" onclick="changePlayer()" style="display:none;width:auto;padding:9px 16px;font-size:15px">Change name / host</button>
   <div class="card" id="joinCard">
     <h2>Register to Play</h2>
     <input id="name" placeholder="Enter your name">
@@ -73,6 +73,7 @@
     </select>
     <button class="gold" onclick="startQuiz()">▶ Start Quiz</button>
     <button onclick="resetQuiz()">Reset / Back to Waiting</button>
+    <button onclick="clearAllPlayers()">Clear All Players</button>
   </div>
 
   <div class="card" id="quizCard" style="display:none">
@@ -133,18 +134,71 @@ function me(){ return players.find(p => p.id === myId); }
 function esc(s){ const d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
 
 async function join(){
-  const name = document.getElementById("name").value.trim();
+  const name = document.getElementById("name").value.trim().replace(/\s+/g," ");
   if(!name){ alert("Please enter your name"); return; }
   myName = name;
-  myId = name.toLowerCase().replace(/[^a-z0-9]/g,"") + "-" + Math.random().toString(36).slice(2,7);
-  amHost = document.getElementById("isHost").checked;
+  // Same name = same player, no duplicates
+  myId = name.toLowerCase().replace(/[^a-z0-9]/g,"") || ("player" + Date.now());
+  const wantsHost = document.getElementById("isHost").checked;
+
+  const stateDoc = await stateRef.get();
+  if(stateDoc.exists) state = stateDoc.data();
+  if(wantsHost && state.hostId && state.hostId !== myId){
+    alert(state.hostName + " is already the host. You will join as a player.");
+    amHost = false;
+  } else {
+    amHost = wantsHost;
+  }
+
   localStorage.setItem("playerId", myId);
   localStorage.setItem("playerName", myName);
   localStorage.setItem("isHost", amHost ? "yes" : "no");
-  await db.collection("players").doc(myId).set({name:myName, score:0, current:0});
-  const doc = await stateRef.get();
-  if(!doc.exists){ await stateRef.set(state); }
+
+  const ref = db.collection("players").doc(myId);
+  const existing = await ref.get();
+  if(!existing.exists){
+    await ref.set({name:myName, score:0, current:0});
+  } else {
+    await ref.update({name:myName}); // reconnect, keep score
+  }
+
+  if(amHost){
+    await stateRef.set({...state, hostId:myId, hostName:myName}, {merge:true});
+  } else if(!stateDoc.exists){
+    await stateRef.set(state);
+  }
   render();
+}
+
+async function changePlayer(){
+  if(!confirm("Leave this registration and go back to the name screen?")) return;
+  if(amHost){
+    await stateRef.set({hostId:"", hostName:"", status:"waiting"}, {merge:true});
+  }
+  await db.collection("players").doc(myId).delete();
+  localStorage.removeItem("playerId");
+  localStorage.removeItem("playerName");
+  localStorage.removeItem("isHost");
+  location.reload();
+}
+
+async function clearAllPlayers(){
+  if(!confirm("Delete ALL registered players? Everyone must register again.")) return;
+  const snap = await db.collection("players").get();
+  const batch = db.batch();
+  snap.forEach(d => batch.delete(d.ref));
+  await batch.commit();
+  await stateRef.set({mode:state.mode, status:"waiting", runId:Date.now(), hostId:"", hostName:""});
+  localStorage.removeItem("playerId");
+  localStorage.removeItem("playerName");
+  localStorage.removeItem("isHost");
+  location.reload();
+}
+
+async function removePlayer(id){
+  if(id === myId) return;
+  if(!confirm("Remove this player?")) return;
+  await db.collection("players").doc(id).delete();
 }
 
 async function resetPlayers(){
