@@ -210,26 +210,22 @@ async function resetPlayers(){
 
 async function changeMode(){
   await resetPlayers();
-  await stateRef.set({mode:document.getElementById("mode").value, status:"waiting", runId:Date.now()});
-  await stateRef.set({mode:state.mode, status:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
+  renderedKey = "";
+  await stateRef.set({mode:document.getElementById("mode").value, status:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
 }
- 
- 
 
 async function startQuiz(){
   await resetPlayers();
   renderedKey = "";
-  await stateRef.set({mode:document.getElementById("mode").value, status:"playing", runId:Date.now()});
- await stateRef.set({mode:state.mode, status:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
+  await stateRef.set({mode:document.getElementById("mode").value, status:"playing", runId:Date.now(), hostId:myId, hostName:myName});
 }
 
 async function resetQuiz(){
   await resetPlayers();
   renderedKey = "";
-  await stateRef.set({mode:state.mode, status:"waiting", runId:Date.now()});
- await stateRef.set({mode:state.mode, status:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
+  await stateRef.set({mode:state.mode, status:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
 }
-
+ 
 function stopTimer(){ if(timerInterval) clearInterval(timerInterval); timerInterval = null; }
 
 function startTimer(){
