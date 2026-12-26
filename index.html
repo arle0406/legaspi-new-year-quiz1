@@ -370,10 +370,6 @@ function render(){
 }
 
 stateRef.onSnapshot(doc => { if(doc.exists) state = doc.data(); render(); });
-db.collection("players").onSnapshot(snap => {
-  players = snap.docs.map(d => ({id:d.id, ...d.data()}));
-  render();
-});
  db.collection("players").onSnapshot(snap => {
   playersLoaded = true;
   players = snap.docs.map(d => ({id:d.id, ...d.data()}));
