@@ -330,6 +330,12 @@ function render(){
   document.body.classList.toggle("playing", playing);
   document.getElementById("joinCard").style.display = myId ? "none" : "block";
   document.getElementById("hostCard").style.display = (myId && amHost) ? "block" : "none";
+   document.getElementById("changeBtn").style.display =
+    (myId && state.status !== "playing") ? "inline-block" : "none";
+  if(state.hostId && state.hostId !== myId && amHost){
+    amHost = false;
+    localStorage.setItem("isHost","no");
+  }
   document.getElementById("mode").value = state.mode;
 
   const status = document.getElementById("status");
@@ -354,6 +360,9 @@ function render(){
     ? sorted.map((p,i) => {
         const progress = state.status === "playing"
           ? (p.current >= total ? " 🏁" : " • Q" + (p.current + 1)) : "";
+             const remove = (amHost && p.id !== myId)
+          ? ` <button onclick="removePlayer('${p.id}')" style="width:auto;padding:2px 9px;margin:0;font-size:14px;background:#e74c3c;color:#fff">✕</button>` : "";
+        return `<div class="player"><span>${i+1}. ${esc(p.name)}${progress}${remove}</span><strong>${p.score}</strong></div>`;
         return `<div class="player"><span>${i+1}. ${esc(p.name)}${progress}</span><strong>${p.score}</strong></div>`;
       }).join("")
     : "No players yet";
