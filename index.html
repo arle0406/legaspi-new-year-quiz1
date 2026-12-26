@@ -124,6 +124,7 @@ let myName = localStorage.getItem("playerName") || "";
 let amHost = localStorage.getItem("isHost") === "yes";
 let state = {mode:"trial", status:"waiting", runId:0};
 let players = [];
+let playersLoaded = false;
 let renderedKey = "";
 let questionShownAt = 0;
 let timerInterval = null;
@@ -322,8 +323,7 @@ function renderQuestion(){
 }
 
 function render(){
-   if(myId && players.length && !players.find(p => p.id === myId) && state.status === "waiting" && !state.hostId){
-    localStorage.clear();
+  if(playersLoaded && myId && !players.find(p => p.id === myId) && state.status === "waiting" && !state.hostId){
     myId = ""; myName = ""; amHost = false;
   }
   const playing = state.status === "playing" && !!myId;
