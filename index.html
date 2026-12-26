@@ -326,6 +326,10 @@ function renderQuestion(){
 }
 
 function render(){
+   if(myId && players.length && !players.find(p => p.id === myId) && state.status === "waiting" && !state.hostId){
+    localStorage.clear();
+    myId = ""; myName = ""; amHost = false;
+  }
   const playing = state.status === "playing" && !!myId;
   document.body.classList.toggle("playing", playing);
   document.getElementById("joinCard").style.display = myId ? "none" : "block";
