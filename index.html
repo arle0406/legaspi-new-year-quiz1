@@ -206,109 +206,115 @@ async function removePlayer(id){
 async function resetPlayers(){
   const snap = await db.collection("players").get();
   const batch = db.batch();
-  snap.forEach(d => batch.update(d.ref, {score:0, current:0}));
+  snap.forEach(d => batch.update(d.ref, {score:0, current:0, answered:-1, lastCorrect:false, lastPoints:0}));
   await batch.commit();
 }
 
 async function changeMode(){
   await resetPlayers();
   renderedKey = "";
-  await stateRef.set({mode:document.getElementById("mode").value, status:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
+  await stateRef.set({mode:document.getElementById("mode").value, status:"waiting", qIndex:0, phase:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
 }
 
 async function startQuiz(){
   await resetPlayers();
   renderedKey = "";
-  await stateRef.set({mode:document.getElementById("mode").value, status:"playing", runId:Date.now(), hostId:myId, hostName:myName});
+  await stateRef.set({mode:document.getElementById("mode").value, status:"playing", qIndex:0, phase:"answering", startedAt:Date.now(), runId:Date.now(), hostId:myId, hostName:myName});
 }
 
 async function resetQuiz(){
   await resetPlayers();
   renderedKey = "";
-  await stateRef.set({mode:state.mode, status:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
+  await stateRef.set({mode:state.mode, status:"waiting", qIndex:0, phase:"waiting", runId:Date.now(), hostId:myId, hostName:myName});
+}
+
+async function hostAdvance(){
+  if(state.phase === "answering"){
+    await stateRef.set({phase:"revealed"}, {merge:true});
+  } else if(state.qIndex + 1 >= getQuestions().length){
+    await stateRef.set({status:"finished", phase:"revealed"}, {merge:true});
+  } else {
+    await stateRef.set({qIndex:state.qIndex + 1, phase:"answering", startedAt:Date.now()}, {merge:true});
+  }
 }
  
 function stopTimer(){ if(timerInterval) clearInterval(timerInterval); timerInterval = null; }
 
 function startTimer(){
+
+function startTimer(){
   stopTimer();
-  questionShownAt = Date.now();
   const bar = document.getElementById("timerBar");
   const text = document.getElementById("timerText");
   timerInterval = setInterval(() => {
-    const left = Math.max(0, QUESTION_SECONDS - (Date.now() - questionShownAt) / 1000);
+    const left = Math.max(0, QUESTION_SECONDS - (Date.now() - state.startedAt) / 1000);
     bar.style.width = (left / QUESTION_SECONDS * 100) + "%";
     bar.style.background = left <= 5 ? "#e74c3c" : "#FFD700";
     text.textContent = Math.ceil(left);
-    if(left <= 0){ stopTimer(); submitAnswer(null); }
+    if(left <= 0){
+      stopTimer();
+      const p = me();
+      if(p && p.answered !== state.qIndex) submitAnswer(null);
+      if(amHost && state.phase === "answering") setTimeout(hostAdvance, 800);
+    }
   }, 100);
 }
 
 async function submitAnswer(value, btn){
-  if(answering) return;
-  answering = true;
-  stopTimer();
+  if(answering || state.phase !== "answering") return;
   const player = me();
-  const q = getQuestions()[player.current];
+  if(!player || player.answered === state.qIndex) return;
+  answering = true;
+  const q = getQuestions()[state.qIndex];
   const correct = value !== null &&
     String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
-  const secondsLeft = Math.max(0, QUESTION_SECONDS - (Date.now() - questionShownAt) / 1000);
+  const secondsLeft = Math.max(0, QUESTION_SECONDS - (Date.now() - state.startedAt) / 1000);
   const points = correct ? Math.round(500 + 500 * secondsLeft / QUESTION_SECONDS) : 0;
 
   document.querySelectorAll("#answers button, #answers input").forEach(el => el.disabled = true);
-  document.querySelectorAll("#answers button.option").forEach(b => {
-    if(b.textContent === q.answer) b.classList.add("correct");
-  });
-  if(btn && !correct) btn.classList.add("wrong");
-  document.getElementById("feedback").textContent =
-    value === null ? "⏰ Time up! Answer: " + q.answer :
-    correct ? "✅ Correct! +" + points : "❌ Answer: " + q.answer;
+  document.getElementById("feedback").textContent = "🔒 Answer locked in. Waiting for everyone...";
 
-  setTimeout(async () => {
-    await db.collection("players").doc(myId).update({
-      current: player.current + 1,
-      score: firebase.firestore.FieldValue.increment(points)
-    });
-    answering = false;
-    renderedKey = "";
-    render();
-  }, 900);
+  await db.collection("players").doc(myId).update({
+    answered: state.qIndex,
+    lastCorrect: correct,
+    lastPoints: points,
+    score: firebase.firestore.FieldValue.increment(points)
+  });
+  answering = false;
+  renderedKey = "";
+  render();
 }
+ 
+function renderQuestion(){
 
 function renderQuestion(){
   const player = me();
   const questions = getQuestions();
-  const key = state.runId + "-" + state.mode + "-" + (player ? player.current : -1);
+  const key = state.runId + "-" + state.qIndex + "-" + state.phase + "-" + (player ? player.answered : -1);
   if(key === renderedKey) return;
   renderedKey = key;
-  document.getElementById("feedback").textContent = "";
 
-  if(!player || player.current >= questions.length){
-    stopTimer();
-    document.getElementById("qNumber").textContent = "🏁 Finished!";
-    document.getElementById("timerText").textContent = "";
-    document.getElementById("timerBar").style.width = "0%";
-    document.getElementById("question").textContent = "Well done " + myName + "! Watch the leaderboard.";
-    document.getElementById("answers").innerHTML = "";
-    return;
-  }
-
-  const q = questions[player.current];
+  const q = questions[state.qIndex];
   document.getElementById("qNumber").textContent =
-    "Question " + (player.current + 1) + " of " + questions.length;
+    "Question " + (state.qIndex + 1) + " of " + questions.length;
   document.getElementById("question").textContent = q.text;
   const box = document.getElementById("answers");
   box.innerHTML = "";
+  const feedback = document.getElementById("feedback");
+  const alreadyAnswered = player && player.answered === state.qIndex;
+  const revealed = state.phase === "revealed";
 
   if(q.options){
     q.options.forEach(opt => {
       const b = document.createElement("button");
       b.className = "option";
       b.textContent = opt;
+      if(revealed && opt === q.answer) b.classList.add("correct");
+      b.disabled = revealed || alreadyAnswered;
       b.onclick = () => submitAnswer(opt, b);
       box.appendChild(b);
     });
-  } else {
+  } else if(!revealed && !alreadyAnswered){
     box.innerHTML = '<input id="typed" placeholder="Type your answer here" autocomplete="off">';
     const b = document.createElement("button");
     b.className = "gold";
@@ -319,10 +325,24 @@ function renderQuestion(){
       if(e.key === "Enter") b.click();
     });
   }
-  startTimer();
-  window.scrollTo({top:0, behavior:"smooth"});
-}
 
+  if(revealed){
+    stopTimer();
+    document.getElementById("timerText").textContent = "";
+    document.getElementById("timerBar").style.width = "0%";
+    feedback.textContent = !alreadyAnswered ? "⏰ No answer. Correct answer: " + q.answer :
+      player.lastCorrect ? "✅ Correct! +" + player.lastPoints :
+      "❌ Correct answer: " + q.answer;
+  } else if(alreadyAnswered){
+    feedback.textContent = "🔒 Answer locked in. Waiting for everyone...";
+    startTimer();
+  } else {
+    feedback.textContent = "";
+    startTimer();
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+}
+ 
 function render(){
   if(playersLoaded && myId && !players.find(p => p.id === myId) && state.status === "waiting" && !state.hostId){
     localStorage.clear();
