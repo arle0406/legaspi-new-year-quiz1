@@ -384,7 +384,8 @@ function render(){
     status.textContent = "🏁 Quiz finished! Well done everyone!";
     quizCard.style.display = "none";
   } else {
-    status.textContent = (state.mode === "trial" ? "Trial" : "Main") + " Quiz";
+        status.textContent = state.mode === "trial" ? "Trial Quiz" :
+      state.mode === "picture" ? "🖼️ Picture Game" : "Main Quiz";
     quizCard.style.display = "block";
     renderQuestion();
   }
