@@ -70,6 +70,7 @@
     <select id="mode" onchange="changeMode()">
       <option value="trial">Trial Questions (5)</option>
       <option value="main">Main Questions</option>
+      <option value="picture">Picture Game</option>
     </select>
     <button class="gold" onclick="startQuiz()">▶ Start Quiz</button>
     <button class="gold" id="hostNextBtn" onclick="hostAdvance()" style="display:none">Reveal Answer</button>
@@ -119,7 +120,13 @@ const mainQuestions = [
   {text:"Re-arrange the following letters to its correct word: PIESAGL", answer:"LEGASPI"}
   // Add main Q3 to Q25 here later
 ];
-
+const pictureQuestions = [
+  {text:"🖼️ How many people are in the picture in total?", image:"images/family1.jpg", seconds:30, options:["3","4","5","6"], answer:"4"},
+  {text:"🖼️ How many watches can you see in the picture?", image:"images/family2.jpg", seconds:30, options:["1","2","3","4"], answer:"2"},
+  {text:"🖼️ What year is written on the framed picture on the wall?", image:"images/family3.jpg", seconds:30, options:["1962","1972","1982","1992"], answer:"1972"},
+  {text:"🖼️ What animal statue is on the hill on the right side?", image:"images/family4.jpg", seconds:30, options:["Horse","Dragon","Unicorn","Elephant"], answer:"Unicorn"},
+  {text:"🖼️ What is the priest holding in his hand?", image:"images/family5.jpg", seconds:30, options:["A phone","A book","Keys","A cup"], answer:"A book"}
+];
 let myId = localStorage.getItem("playerId") || "";
 let myName = localStorage.getItem("playerName") || "";
 let amHost = localStorage.getItem("isHost") === "yes";
