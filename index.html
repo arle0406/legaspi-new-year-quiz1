@@ -318,6 +318,9 @@ async function submitAnswer(value, btn){
   const player = me();
   if(!player || player.answered === state.qIndex) return;
   answering = true;
+   selectedAnswer = value;
+  selectedKey = state.runId + "-" + state.qIndex;
+  if(btn) btn.classList.add("selected");
   const q = getQuestions()[state.qIndex];
   const correct = value !== null &&
     String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
