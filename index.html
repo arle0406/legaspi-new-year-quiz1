@@ -164,6 +164,7 @@ let players = [];
 let playersLoaded = false;
 let renderedKey = "";
 let questionShownAt = 0;
+ let shownKey = "";
 let timerInterval = null;
 let answering = false;
 
@@ -288,7 +289,7 @@ function stopTimer(){ if(timerInterval) clearInterval(timerInterval); timerInter
   const bar = document.getElementById("timerBar");
   const text = document.getElementById("timerText");
   timerInterval = setInterval(() => {
-    const left = Math.max(0, qSeconds() - (Date.now() - state.startedAt) / 1000);
+     const left = Math.max(0, qSeconds() - (Date.now() - questionShownAt) / 1000);
     bar.style.width = (left / qSeconds() * 100) + "%";
     bar.style.background = left <= 5 ? "#e74c3c" : "#FFD700";
     text.textContent = Math.ceil(left);
@@ -309,7 +310,7 @@ async function submitAnswer(value, btn){
   const q = getQuestions()[state.qIndex];
   const correct = value !== null &&
     String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
-  const secondsLeft = Math.max(0, qSeconds() - (Date.now() - state.startedAt) / 1000);
+    const secondsLeft = Math.max(0, qSeconds() - (Date.now() - questionShownAt) / 1000);
   const points = correct ? Math.round(500 + 500 * secondsLeft / qSeconds()) : 0;
 
   document.querySelectorAll("#answers button, #answers input").forEach(el => el.disabled = true);
@@ -334,6 +335,9 @@ function renderQuestion(){
   if(key === renderedKey) return;
   renderedKey = key;
 
+  const qKey = state.runId + "-" + state.qIndex;
+  if(qKey !== shownKey){ shownKey = qKey; questionShownAt = Date.now(); }
+ 
   const q = questions[state.qIndex];
   document.getElementById("qNumber").textContent =
     "Question " + (state.qIndex + 1) + " of " + questions.length;
@@ -381,7 +385,7 @@ function renderQuestion(){
   } else {
     feedback.textContent = "";
     startTimer();
-    window.scrollTo({top:0, behavior:"smooth"});
+    // window.scrollTo({top:0, behavior:"smooth"});
   }
 }
  
