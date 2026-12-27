@@ -322,8 +322,9 @@ async function submitAnswer(value, btn){
   selectedKey = state.runId + "-" + state.qIndex;
   if(btn) btn.classList.add("selected");
   const q = getQuestions()[state.qIndex];
-  const correct = value !== null &&
-    String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
+  const clean = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const correct = value !== null && clean(value) === clean(q.answer);
+ 
     const secondsLeft = Math.max(0, qSeconds() - (Date.now() - questionShownAt) / 1000);
   const points = correct ? Math.round(500 + 500 * secondsLeft / qSeconds()) : 0;
 
