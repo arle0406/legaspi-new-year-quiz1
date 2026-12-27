@@ -71,6 +71,7 @@
       <option value="trial">Trial Questions (5)</option>
       <option value="main">Main Questions</option>
       <option value="picture">Picture Game</option>
+       <option value="puzzle">Puzzle Game</option>
     </select>
     <button class="gold" onclick="startQuiz()">▶ Start Quiz</button>
     <button class="gold" id="hostNextBtn" onclick="hostAdvance()" style="display:none">Reveal Answer</button>
@@ -129,6 +130,27 @@ const pictureQuestions = [
   {text:"🖼️ What animal statue is on the hill on the right side?", image:"images/family4.jpg", seconds:30, options:["Horse","Dragon","Unicorn","Elephant"], answer:"Unicorn"},
   {text:"🖼️ What is the priest holding in his hand?", image:"images/family5.jpg", seconds:30, options:["A phone","A book","Keys","A cup"], answer:"A book"}
 ];
+const puzzleQuestions = [
+  {text:"🧩 Emoji puzzle: 🌧️🐱🐶 What phrase is this?", seconds:20, options:["Raining cats and dogs","Pet shower","Stormy animals","Wet weather"], answer:"Raining cats and dogs"},
+  {text:"🧩 What number comes next? 2, 6, 12, 20, 30, ?", seconds:20, options:["36","40","42","44"], answer:"42"},
+  {text:"🧩 Odd one out: Which does not belong?", seconds:20, options:["Mango","Banana","Carrot","Pineapple"], answer:"Carrot"},
+  {text:"🧩 Type in: Rearrange the letters: YPPAH", seconds:20, answer:"HAPPY"},
+  {text:"🧩 Emoji puzzle: 🐝🍃 What word is this?", seconds:20, options:["Behave","Believe","Become","Before"], answer:"Believe"}
+  // Easy
+  {text:"🧩 Emoji puzzle: 🎂🎉🎈 What is this?", seconds:15, options:["Birthday party","Wedding","Graduation","Picnic"], answer:"Birthday party"},
+  {text:"🧩 Odd one out: Which does not belong?", seconds:15, options:["Red","Blue","Green","Table"], answer:"Table"},
+  {text:"🧩 Type in: Rearrange the letters: REAY", seconds:15, answer:"YEAR"},
+  // Medium
+  {text:"🧩 What number comes next? 5, 10, 20, 40, ?", seconds:20, options:["50","60","80","100"], answer:"80"},
+  {text:"🧩 Emoji puzzle: 🧊☕ What drink is this?", seconds:20, options:["Hot chocolate","Iced coffee","Milk tea","Juice"], answer:"Iced coffee"},
+  {text:"🧩 Odd one out: Which number does not belong?", seconds:20, options:["2","3","5","9"], answer:"9"},
+  {text:"🧩 Type in: Rearrange the letters: TELEBRACE", seconds:25, answer:"CELEBRATE"},
+  // Hard
+  {text:"🧩 What number comes next? 1, 4, 9, 16, 25, ?", seconds:25, options:["30","32","36","49"], answer:"36"},
+  {text:"🧩 Emoji puzzle: 🕰️💸 What phrase is this?", seconds:25, options:["Time flies","Time is money","Late payment","Clock shop"], answer:"Time is money"},
+  {text:"🧩 Type in: Rearrange the letters: SKROWERIF", seconds:30, answer:"FIREWORKS"}
+];
+ 
 let myId = localStorage.getItem("playerId") || "";
 let myName = localStorage.getItem("playerName") || "";
 let amHost = localStorage.getItem("isHost") === "yes";
@@ -143,7 +165,8 @@ let answering = false;
 function getQuestions(){
   if(state.mode === "trial") return trialQuestions;
   if(state.mode === "picture") return pictureQuestions;
-  return mainQuestions;
+    if(state.mode === "puzzle") return puzzleQuestions;
+   return mainQuestions;
 }
 function me(){ return players.find(p => p.id === myId); }
 function esc(s){ const d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
@@ -389,8 +412,9 @@ function render(){
     status.textContent = "🏁 Quiz finished! Well done everyone!";
     quizCard.style.display = "none";
   } else {
-        status.textContent = state.mode === "trial" ? "Trial Quiz" :
-      state.mode === "picture" ? "🖼️ Picture Game" : "Main Quiz";
+            status.textContent = state.mode === "trial" ? "Trial Quiz" :
+      state.mode === "picture" ? "🖼️ Picture Game" :
+      state.mode === "puzzle" ? "🧩 Puzzle Game" : "Main Quiz";
     quizCard.style.display = "block";
     renderQuestion();
   }
