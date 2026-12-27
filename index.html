@@ -364,12 +364,12 @@ function render(){
   if(!myId){
     status.textContent = "Enter your name to join";
     quizCard.style.display = "none";
-  } else if(state.status === "waiting"){
+    } else if(state.status === "finished"){
     stopTimer(); renderedKey = "";
-    status.textContent = "Welcome " + myName + "! Waiting for host to start the " + state.mode + " quiz...";
+    status.textContent = "🏁 Quiz finished! Well done everyone!";
     quizCard.style.display = "none";
   } else {
-    status.textContent = (state.mode === "trial" ? "Trial" : "Main") + " Quiz • Race!";
+    status.textContent = (state.mode === "trial" ? "Trial" : "Main") + " Quiz";
     quizCard.style.display = "block";
     renderQuestion();
   }
