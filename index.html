@@ -159,7 +159,7 @@ async function join(){
   const ref = db.collection("players").doc(myId);
   const existing = await ref.get();
   if(!existing.exists){
-    await ref.set({name:myName, score:0, current:0});
+    await ref.set({name:myName, score:0, current:0, answered:-1, lastCorrect:false, lastPoints:0});
   } else {
     await ref.update({name:myName}); // reconnect, keep score
   }
@@ -360,11 +360,15 @@ function render(){
 
   const status = document.getElementById("status");
   const quizCard = document.getElementById("quizCard");
-
   if(!myId){
     status.textContent = "Enter your name to join";
     quizCard.style.display = "none";
-    } else if(state.status === "finished"){
+  } else if(state.status === "waiting"){
+    stopTimer(); renderedKey = "";
+    status.textContent = "Welcome " + myName + "! Waiting for host to start the " + state.mode + " quiz...";
+    quizCard.style.display = "none";
+  } else if(state.status === "finished"){
+  
     stopTimer(); renderedKey = "";
     status.textContent = "🏁 Quiz finished! Well done everyone!";
     quizCard.style.display = "none";
