@@ -256,6 +256,8 @@ function stopTimer(){ if(timerInterval) clearInterval(timerInterval); timerInter
 
 function startTimer(){
   stopTimer();
+     const left = Math.max(0, qSeconds() - (Date.now() - state.startedAt) / 1000);
+    bar.style.width = (left / qSeconds() * 100) + "%";
   const bar = document.getElementById("timerBar");
   const text = document.getElementById("timerText");
   timerInterval = setInterval(() => {
@@ -273,6 +275,8 @@ function startTimer(){
 }
 
 async function submitAnswer(value, btn){
+   const secondsLeft = Math.max(0, qSeconds() - (Date.now() - state.startedAt) / 1000);
+  const points = correct ? Math.round(500 + 500 * secondsLeft / qSeconds()) : 0;
   if(answering || state.phase !== "answering") return;
   const player = me();
   if(!player || player.answered === state.qIndex) return;
