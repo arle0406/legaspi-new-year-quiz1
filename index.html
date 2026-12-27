@@ -162,13 +162,7 @@ const puzzleQuestions = [
   {text:"🧩 What number comes next? 1, 4, 9, 16, 25, ?", seconds:25, options:["30","32","36","49"], answer:"36"},
   {text:"🧩 Emoji puzzle: 🕰️💸 What phrase is this?", seconds:25, options:["Time flies","Time is money","Late payment","Clock shop"], answer:"Time is money"},
   {text:"🧩 What number comes next? 2, 6, 12, 20, 30, ?", seconds:30, options:["36","40","42","44"], answer:"42"},
-  {text:"🧩 Emoji puzzle: 🍇➡️🍷 What drink is made from grapes?", seconds:15, options:["Beer","Wine","Coffee","Tea"], answer:"Wine"},
-  {text:"🧩 Type in: Rearrange the letters: THGINDIM", seconds:20, answer:"MIDNIGHT"},
-  {text:"🧩 Word puzzle: MAN written over BOARD means what phrase?", seconds:20, options:["Man overboard","Board man","Man board","Over man"], answer:"Man overboard"},
-  {text:"🧩 Emoji puzzle: 🌙⭐😴 What do we say before sleeping?", seconds:15, options:["Good morning","Good night","See you later","Sweet dreams"], answer:"Good night"},
-  {text:"🧩 What number comes next? 100, 90, 81, 73, ?", seconds:30, options:["64","65","66","67"], answer:"66"},
-  {text:"🧩 Type in: Rearrange the letters: NWODTNUOC", seconds:30, answer:"COUNTDOWN"}
- {text:"🧩 Type in: Rearrange the letters: SKROWERIF", seconds:30, answer:"FIREWORKS"}
+  {text:"🧩 Type in: Rearrange the letters: SKROWERIF", seconds:30, answer:"FIREWORKS"}
 ];
  
 let myId = localStorage.getItem("playerId") || "";
@@ -324,13 +318,9 @@ async function submitAnswer(value, btn){
   const player = me();
   if(!player || player.answered === state.qIndex) return;
   answering = true;
-   selectedAnswer = value;
-  selectedKey = state.runId + "-" + state.qIndex;
-  if(btn) btn.classList.add("selected");
   const q = getQuestions()[state.qIndex];
-  const clean = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g,"");
-  const correct = value !== null && clean(value) === clean(q.answer);
- 
+  const correct = value !== null &&
+    String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
     const secondsLeft = Math.max(0, qSeconds() - (Date.now() - questionShownAt) / 1000);
   const points = correct ? Math.round(500 + 500 * secondsLeft / qSeconds()) : 0;
 
