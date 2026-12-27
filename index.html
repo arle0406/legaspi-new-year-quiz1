@@ -138,7 +138,11 @@ let questionShownAt = 0;
 let timerInterval = null;
 let answering = false;
 
-function getQuestions(){ return state.mode === "trial" ? trialQuestions : mainQuestions; }
+function getQuestions(){
+  if(state.mode === "trial") return trialQuestions;
+  if(state.mode === "picture") return pictureQuestions;
+  return mainQuestions;
+}
 function me(){ return players.find(p => p.id === myId); }
 function esc(s){ const d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
 
