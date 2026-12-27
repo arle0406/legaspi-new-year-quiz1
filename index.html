@@ -106,7 +106,8 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const stateRef = db.collection("quizState").doc("current");
 const QUESTION_SECONDS = 15;
-
+function qSeconds(){ return getQuestions()[state.qIndex].seconds || QUESTION_SECONDS; }
+ 
 const trialQuestions = [
   {text:"What year are we welcoming?", options:["2025","2026","2027","2028"], answer:"2027"},
   {text:"How many months are there in a year?", options:["10","11","12","13"], answer:"12"},
