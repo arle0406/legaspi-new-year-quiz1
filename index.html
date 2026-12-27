@@ -376,10 +376,24 @@ function render(){
 
   const total = getQuestions().length;
   const sorted = [...players].sort((a,b) => b.score - a.score);
+   const hostBtn = document.getElementById("hostNextBtn");
+  const allAnswered = players.length > 0 && players.every(p => p.answered === state.qIndex);
+  if(amHost && state.status === "playing"){
+    hostBtn.style.display = "block";
+    if(state.phase === "answering"){
+      hostBtn.textContent = allAnswered ? "👀 Reveal Answer" : "Waiting for answers... (" + players.filter(p => p.answered === state.qIndex).length + "/" + players.length + ")";
+      hostBtn.disabled = !allAnswered;
+    } else {
+      hostBtn.disabled = false;
+      hostBtn.textContent = state.qIndex + 1 >= getQuestions().length ? "🏁 Finish Quiz" : "Next Question ➜";
+    }
+  } else {
+    hostBtn.style.display = "none";
+  }
   document.getElementById("leaderboard").innerHTML = sorted.length
     ? sorted.map((p,i) => {
-        const progress = state.status === "playing"
-          ? (p.current >= total ? " 🏁" : " • Q" + (p.current + 1)) : "";
+                const progress = state.status === "playing"
+          ? (p.answered === state.qIndex ? " ✅" : " ⏳") : "";
              const remove = (amHost && p.id !== myId)
           ? ` <button onclick="removePlayer('${p.id}')" style="width:auto;padding:2px 9px;margin:0;font-size:14px;background:#e74c3c;color:#fff">✕</button>` : "";
         return `<div class="player"><span>${i+1}. ${esc(p.name)}${progress}${remove}</span><strong>${p.score}</strong></div>`;
