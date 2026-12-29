@@ -320,14 +320,10 @@ async function submitAnswer(value, btn){
   if(answering || state.phase !== "answering") return;
   const player = me();
   if(!player || player.answered === state.qIndex) return;
- selectedAnswer = value;
- selectedKey - state.runID + "-" + state.qIndex;
   answering = true;
   const q = getQuestions()[state.qIndex];
- const norm = s => String(s).toupperCase().replace(/[^A-Z0-9]/g,"");
- const correct = value !== null && norm(value) === norm(q.answer);
- // const correct = value !== null &&
- //      String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
+  const correct = value !== null &&
+    String(value).trim().toUpperCase() === String(q.answer).trim().toUpperCase();
     const secondsLeft = Math.max(0, qSeconds() - (Date.now() - questionShownAt) / 1000);
   const points = correct ? Math.round(500 + 500 * secondsLeft / qSeconds()) : 0;
 
@@ -354,12 +350,7 @@ function renderQuestion(){
   renderedKey = key;
 
   const qKey = state.runId + "-" + state.qIndex;
-  if(qKey !== shownKey){ 
-   shownKey = qKey; 
-   questionShownAt = Date.now();
-   selectedAnswer = "";
-   selectedKey = "";
-  }
+  if(qKey !== shownKey){ shownKey = qKey; questionShownAt = Date.now(); }
  
   const q = questions[state.qIndex];
   document.getElementById("qNumber").textContent =
